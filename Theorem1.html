@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Circle Theorem Interactive App</title>
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: "Arial", sans-serif;
+      background: #f0fdf4;
+      margin: 0;
+      padding: 20px;
+    }
+    h2 { color: #2563eb; }
+    canvas {
+      border: 1px solid #999;
+      background: white;
+      max-width: 100%;
+    }
+    button {
+      margin: 10px;
+      padding: 8px 16px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h2>Perpendicular from the Centre to a Chord Bisects the Chord</h2>
+  <p>
+    Drag the blue point <b>N</b> around. Line <b>ON</b> is perpendicular to chord <b>AB</b> and bisects it.<br>
+    Or click <b>Rotate</b> to see the chord moving automatically.
+  </p>
+
+  <canvas id="canvas" width="500" height="500"></canvas>
+  <button id="rotateBtn">▶ Start Rotation</button>
+
+  <script>
+    const canvas=document.getElementById("canvas");
+    const ctx=canvas.getContext("2d");
+    const btn=document.getElementById("rotateBtn");
+
+    const O={x:250,y:250,label:"O"}; 
+    const R=200; 
+
+    let angle=0; // for animation
+    let rotating=false;
+
+    let N={x:O.x+100,y:O.y,label:"N",dragging:false};
+
+    function distance(P,Q){return Math.hypot(P.x-Q.x,P.y-Q.y);}
+    function drawPoint(P,color="black"){
+      ctx.beginPath();
+      ctx.arc(P.x,P.y,5,0,Math.PI*2);
+      ctx.fillStyle=color; ctx.fill();
+      ctx.fillStyle="black";
+      ctx.font="16px Arial";
+      ctx.fillText(P.label,P.x+8,P.y-8);
+    }
+
+    function computeChord(N){
+      const vx=N.x-O.x, vy=N.y-O.y;
+      const perp={x:-vy,y:vx};
+      const len=Math.hypot(perp.x,perp.y);
+      const ux=perp.x/len, uy=perp.y/len;
+      const dx=N.x-O.x, dy=N.y-O.y;
+      const Acoef=1;
+      const Bcoef=2*(ux*dx+uy*dy);
+      const Ccoef=dx*dx+dy*dy-R*R;
+      const disc=Bcoef*Bcoef-4*Acoef*Ccoef;
+      let t1,t2;
+      if(disc>=0){
+        const sqrtD=Math.sqrt(disc);
+        t1=(-Bcoef+sqrtD)/(2*Acoef);
+        t2=(-Bcoef-sqrtD)/(2*Acoef);
+      } else {t1=t2=0;}
+      const A={x:N.x+t1*ux,y:N.y+t1*uy,label:"A"};
+      const B={x:N.x+t2*ux,y:N.y+t2*uy,label:"B"};
+      return {A,B};
+    }
+
+    function drawRightAngle(O,N,B){
+      const v1={x:O.x-N.x,y:O.y-N.y};
+      const v2={x:B.x-N.x,y:B.y-N.y};
+      const len1=20/Math.hypot(v1.x,v1.y);
+      const len2=20/Math.hypot(v2.x,v2.y);
+      const p1={x:N.x+v1.x*len1,y:N.y+v1.y*len1};
+      const p2={x:N.x+v2.x*len2,y:N.y+v2.y*len2};
+      ctx.beginPath();
+      ctx.moveTo(N.x,N.y);
+      ctx.lineTo(p1.x,p1.y);
+      ctx.lineTo(p1.x+(p2.x-N.x),p1.y+(p2.y-N.y));
+      ctx.lineTo(p2.x,p2.y);
+      ctx.closePath();
+      ctx.strokeStyle="black"; ctx.stroke();
+    }
+
+    function draw(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      // Circle
+      ctx.beginPath(); ctx.arc(O.x,O.y,R,0,Math.PI*2);
+      ctx.strokeStyle="blue"; ctx.stroke();
+
+      const {A,B}=computeChord(N);
+      // chord
+      ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke();
+
+      // line ON
+      ctx.beginPath(); ctx.moveTo(O.x,O.y); ctx.lineTo(N.x,N.y);
+      ctx.strokeStyle="blue"; ctx.stroke();
+
+      drawRightAngle(O,N,B);
+      drawPoint(O,"black");
+      drawPoint(N,"blue");
+      drawPoint(A,"red");
+      drawPoint(B,"red");
+
+      const AN=distance(A,N).toFixed(2);
+      const NB=distance(B,N).toFixed(2);
+      ctx.fillStyle="black";
+      ctx.fillText(`AN = ${AN}`,20,470);
+      ctx.fillText(`NB = ${NB}`,150,470);
+      ctx.fillText(`∠ONB = 90°`,280,470);
+    }
+
+    // dragging
+    function isNear(P,x,y){return distance(P,{x,y})<10;}
+    canvas.addEventListener("mousedown",e=>{
+      const rect=canvas.getBoundingClientRect();
+      const x=e.clientX-rect.left, y=e.clientY-rect.top;
+      if(isNear(N,x,y))N.dragging=true;
+    });
+    canvas.addEventListener("mousemove",e=>{
+      if(N.dragging){
+        const rect=canvas.getBoundingClientRect();
+        const x=e.clientX-rect.left, y=e.clientY-rect.top;
+        const dx=x-O.x, dy=y-O.y;
+        const len=Math.hypot(dx,dy);
+        if(len>0){
+          // keep N inside circle but not too close to O
+          const scale=Math.min(len,R*0.8)/len;
+          N.x=O.x+dx*scale; 
+          N.y=O.y+dy*scale;
+        }
+        draw();
+      }
+    });
+    canvas.addEventListener("mouseup",()=>N.dragging=false);
+
+    // rotation
+    function animate(){
+      if(rotating){
+        angle+=0.01;
+        const r=R*0.6;
+        N.x=O.x+r*Math.cos(angle);
+        N.y=O.y+r*Math.sin(angle);
+        draw();
+        requestAnimationFrame(animate);
+      }
+    }
+
+    btn.addEventListener("click",()=>{
+      rotating=!rotating;
+      if(rotating){
+        btn.textContent="⏸ Stop Rotation";
+        animate();
+      } else {
+        btn.textContent="▶ Start Rotation";
+      }
+    });
+
+    draw();
+  </script>
+</body>
+</html>
